@@ -98,9 +98,9 @@ try:
                 tds = row.find_elements(By.TAG_NAME, "td")
                 if len(tds) < 9:
                     continue
-                order_number = tds[0].text.strip()
-                order_date = tds[1].text.strip()
-                order_status = tds[5].text.strip().upper()  # 6. Spalte / Index 5
+                order_number = tds[0].text.strip() # 1. Spalte / Index 0 Auftragsnummer
+                order_date = tds[3].text.strip() # 4. Spalte / Index 3 Datum der Bezahlung
+                order_status = tds[5].text.strip().upper()  # 6. Spalte / Index 5 Bestellstatus
                 if order_status != "BEZAHLT":
                     continue
                 if date_in_last_month(order_date):
