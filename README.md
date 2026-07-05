@@ -69,12 +69,12 @@ The downloaded invoices will be saved in the `pdf_rechnungen` directory.
 You can also build and run the script within a Docker container.
 
 1.  **Build the Docker image:**
-    ```bash
-    docker build -t zinzino-invoice-grabber .
-    ```
+```bash
+docker build -t zinzino-invoice-grabber .
+```
 
 2.  **Run the Docker container:**
-    ```bash
-    docker run --rm -v $(pwd)/pdf_rechnungen:/app/pdf_rechnungen zinzino-invoice-grabber
-    ```
+```bash
+docker run --rm -v $(pwd)/pdf_rechnungen:/app/pdf_rechnungen zinzino-invoice-grabber
+```
 
