@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from dotenv import load_dotenv
 from selenium import webdriver
 from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
 
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
@@ -66,23 +67,44 @@ try:
         try:
             print(f"Logging in for user {acc['username']} account number {accounts.index(acc)+1}/{len(accounts)}")
             driver.get(LOGIN_URL)
+            checkForCookies(driver)
             try:
-                # WebDriverWait(driver, 15).until(
-                #     EC.presence_of_element_located((By.CSS_SELECTOR, "input[placeholder='CustomerID/User']"))
-                # )
-                user_input = driver.find_element(By.ID, "LoginName")
+                user_input = WebDriverWait(driver, 15).until(
+                    EC.presence_of_element_located((By.ID, "LoginName"))
+                )
                 pw_input = driver.find_element(By.ID, "Password")
                 user_input.clear()
                 user_input.send_keys(acc["username"])
                 pw_input.clear()
                 pw_input.send_keys(acc["password"])
-                driver.find_element(By.XPATH, "//a[contains(text(), 'ANMELDEN')]").click()
+
+                # Locate the specific login form submit button instead of header link
+                login_btn = None
+                for by, expr in [
+                    (By.CSS_SELECTOR, "a[data-role='loginbutton']"),
+                    (By.CSS_SELECTOR, "a.btn-primary-dark"),
+                    (By.XPATH, "//form//a[contains(., 'Anmelden')]"),
+                    (By.XPATH, "//a[@data-role='loginbutton']")
+                ]:
+                    try:
+                        login_btn = driver.find_element(by, expr)
+                        if login_btn:
+                            break
+                    except NoSuchElementException:
+                        continue
+
+                if login_btn:
+                    try:
+                        login_btn.click()
+                    except Exception:
+                        driver.execute_script("arguments[0].click();", login_btn)
+                else:
+                    pw_input.send_keys(Keys.RETURN)
             except Exception as e:
                 print("Login fields not found or could not interact.")
                 print(f"Exception: {e}")
                 time.sleep(5)
                 continue
-            checkForCookies(driver)
 
             WebDriverWait(driver, 15).until(
                 EC.presence_of_element_located((By.LINK_TEXT, "Aufträge"))
@@ -141,15 +163,50 @@ try:
             print(f"Unexpected error with account {acc['username']}: {e}")
         try:
             # Try to locate and click the "Logout" button (logout)
-            logout_btn = driver.find_element(By.XPATH, "//span[contains(text(), 'Abmelden')]")
-            logout_btn.click()
-            print(f"Logout successful for user {acc['username']}")
+            logout_btn = None
+            logout_locators = [
+                (By.CSS_SELECTOR, ".boSignOut a"),
+                (By.CSS_SELECTOR, "a[href*='SignOut']"),
+                (By.XPATH, "//div[contains(@class, 'boSignOut')]//a"),
+                (By.XPATH, "//a[contains(@href, 'SignOut')]"),
+                (By.XPATH, "//a[contains(., 'Abmelden')]"),
+                (By.XPATH, "//span[contains(text(), 'Abmelden')]")
+            ]
+
+            for by, expr in logout_locators:
+                try:
+                    logout_btn = WebDriverWait(driver, 5).until(
+                        EC.presence_of_element_located((by, expr))
+                    )
+                    if logout_btn:
+                        break
+                except TimeoutException:
+                    continue
+
+            if logout_btn:
+                try:
+                    logout_btn.click()
+                except Exception:
+                    # Fallback: JavaScript click if normal click is blocked or hidden
+                    driver.execute_script("arguments[0].click();", logout_btn)
+                print(f"Logout successful for user {acc['username']}")
+            else:
+                # Direct navigation fallback if element finding failed
+                print(f"Logout button not found, navigating directly to logout URL...")
+                driver.get("https://www.zinzino.com/shop/site/DE/de-DE/login/Logout")
+
             # Wait for the login page or a suitable indicator of being logged out
-            WebDriverWait(driver, 10).until(
-                EC.presence_of_element_located((By.CSS_SELECTOR, "a.sign-in-link"))
-            )
+            try:
+                WebDriverWait(driver, 10).until(
+                    lambda d: d.find_elements(By.ID, "LoginName") or
+                              d.find_elements(By.XPATH, "//a[contains(text(), 'Anmelden')]") or
+                              d.find_elements(By.CSS_SELECTOR, "a.sign-in-link")
+                )
+            except TimeoutException:
+                print("Warning: Login page verification timed out after logout, proceeding...")
         except Exception as e:
             print(f"Could not log out for user {acc['username']}: {e}")
+
 finally:
     driver.quit()
 
